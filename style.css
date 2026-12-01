@@ -186,3 +186,12 @@ dialog form{display:flex;flex-direction:column;gap:10px;padding:20px}
   padding:10px 14px;border-radius:12px;font-size:.88rem;display:flex;gap:14px;align-items:center;z-index:10;max-width:calc(100vw - 32px)}
 .toast button{background:transparent;border:0;color:var(--accent-soft);font-weight:700;padding:0}
 @media (prefers-reduced-motion:reduce){.press.pulse{animation:none}}
+.control .wk{grid-template-columns:repeat(4,auto)}
+@media (max-width:420px){.card.control .wk{grid-template-columns:repeat(4,1fr)}}
+.st-none{color:var(--muted)}
+.daydetails{margin-top:6px}
+.daydetails summary{cursor:pointer;font-size:.86rem;color:var(--accent);font-weight:600}
+.dlist{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:.82rem}
+.dlist b{width:100%;font-size:.8rem;color:var(--muted)}
+.dlist button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 10px;font-size:.8rem;font-variant-numeric:tabular-nums}
+.flash .daygroup{outline:2px solid var(--accent);transition:outline-color 1s}

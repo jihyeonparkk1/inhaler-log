@@ -2,7 +2,7 @@ import { store } from "./store.js";
 import * as A from "./analysis.js";
 import { currentWeather, weatherAt, dailyRange, searchPlace, placeName } from "./weather.js";
 
-const VERSION = "1.5.2";
+const VERSION = "1.5.3";
 const TAGS = [["exercise", "운동"], ["cold", "감기·기침"], ["night", "밤에 깸"], ["smoke", "담배 연기"], ["dust", "먼지·청소"],
   ["pollen", "꽃가루"], ["pet", "반려동물"], ["chill", "찬 공기"], ["stress", "스트레스"], ["smell", "강한 냄새"],
   ["cooking", "요리 연기"], ["mold", "곰팡이"], ["hvac", "에어컨·난방"]];
@@ -209,7 +209,7 @@ function renderLog() {
     const evs = byDay.get(d), sum = evs.reduce((a, e) => a + A.evPuffs(e), 0);
     const st = A.dayStatus(sum, plan());
     const badge = d === t ? `${sum}/${pt.base}회` : `${sum}회 · <span class="st st-${st}">${A.STATUS[st]}</span>`;
-    return `<div><div class="dayhead"><b>${d === t ? "오늘" : prettyDate(d)}</b><span>${badge}</span></div><div class="daygroup">${evs.map(e => `
+    return `<div id="day-${d}"><div class="dayhead"><b>${d === t ? "오늘" : prettyDate(d)}</b><span>${badge}</span></div><div class="daygroup">${evs.map(e => `
       <button class="ev" type="button" data-id="${e.id}">
         <span class="t">${hm(e.ts)}</span>
         <span class="body"><span class="wx">${wxPills(e)}</span>${(e.tags || []).length || e.note ? `<span class="tagline">${esc([...(e.tags || []).map(k => TAGNAME[k]).filter(Boolean), e.note].filter(Boolean).join(" · "))}</span>` : ""}<span class="place">${placeText(e)}</span></span>
@@ -389,11 +389,16 @@ function renderStats() {
   let note;
   if (W.over) note = `계획한 증량(하루 ${pt.up}회)보다 많이 쓴 날이 ${W.over}일 있어요. 담당 의사가 알려 준 행동 계획을 확인해 보세요.`;
   else if (up7 >= 3) note = `최근 7일 중 ${up7}일 증량했어요. 증량하는 날이 이어지면 담당 의사와 상의해 보세요.`;
-  else if (W.none || W.less) note = `정기 복용(하루 ${pt.base}회)보다 적게 기록된 날이 ${W.none + W.less}일 있어요. 깜빡하고 기록하지 못했다면 “시간 정해서 추가”로 넣어 주세요.`;
+  else if (W.none || W.less) note = `정기 복용(하루 ${pt.base}회)보다 적게 기록된 날이 ${W.less}일${W.none ? `, 버튼을 한 번도 누르지 않은 날이 ${W.none}일` : ""} 있어요. 깜빡하고 기록하지 못했다면 아래 날짜를 확인하고 “시간 정해서 추가”로 넣어 주세요.`;
   else note = `기록한 ${W.days}일 동안 증량한 날을 빼면 모두 계획대로 복용했어요.`;
+  // 어느 날이 어디에 들어갔는지 직접 확인할 수 있게 날짜 목록
+  const byStatus = k => days.filter(d => k.includes(A.dayStatus(d.puffs, P)));
+  const dayList = (k, title) => { const ds = byStatus(k); return ds.length ? `<div class="dlist"><b>${title} ${ds.length}일</b>${ds.map(d => `<button type="button" data-day="${d.date}">${+d.date.slice(5, 7)}/${+d.date.slice(8)}(${A.WEEKDAYS[A.parseYmd(d.date).getDay()]}) ${d.puffs}회</button>`).join("")}</div>` : ""; };
+  const lists = dayList(["up", "over"], "증량한 날") + dayList(["less"], "계획보다 적게 쓴 날") + dayList(["none"], "기록이 없는 날 (0회)");
   $("#controlCard").className = `card control${W.over || up7 >= 3 ? " alert" : ""}`;
-  $("#controlCard").innerHTML = `<div class="wk">${[["routine", W.routine, "계획대로 쓴 날"], ["up", upTotal, "증량한 날"], ["less", W.less + W.none, "적게·기록 없는 날"]].map(([k, v, name]) => `<div class="st-${k}"><b>${v}<small>일</small></b>${name}<span>${pct(v)}%</span></div>`).join("")}</div>
-    <div><b>전체 ${W.days}일 복용 현황 <small class="sub">(${esc(P.name || "흡입기")} · 평소 아침 ${P.am}·저녁 ${P.pm}, 증량 시 아침 ${P.amUp}·저녁 ${P.pmUp})</small></b><p class="sub">${note}</p><p class="sub">최근 7일: 계획대로 ${R7.routine}일 · 증량 ${up7}일 · 적게·없음 ${R7.less + R7.none}일</p></div>`;
+  $("#controlCard").innerHTML = `<div class="wk">${[["routine", W.routine, "계획대로"], ["up", upTotal, "증량"], ["less", W.less, "적게"], ["none", W.none, "기록 없음"]].map(([k, v, name]) => `<div class="st-${k}"><b>${v}<small>일</small></b>${name}<span>${pct(v)}%</span></div>`).join("")}</div>
+    <div><b>전체 ${W.days}일 복용 현황 <small class="sub">(${esc(P.name || "흡입기")} · 평소 아침 ${P.am}·저녁 ${P.pm}, 증량 시 아침 ${P.amUp}·저녁 ${P.pmUp} · 진행 중인 오늘 제외)</small></b><p class="sub">${note}</p><p class="sub">최근 7일: 계획대로 ${R7.routine}일 · 증량 ${up7}일 · 적게 ${R7.less}일 · 기록 없음 ${R7.none}일</p>
+    ${lists ? `<details class="daydetails"><summary>어느 날인지 보기</summary>${lists}<p class="sub">날짜를 누르면 기록 탭의 그날로 가요.</p></details>` : ""}</div>`;
 
   const ps = A.periodSeries(days, S.period);
   barChart($("#periodChart"), ps.map(p => ({ label: p.label, value: p.avg, tip: `${p.full} · 하루 ${r1(p.avg)}회 · ${p.n}일 · 총 ${p.sum}회` })), { mark: [ps.length - 1], every: ps.length <= 8 ? 1 : 0, ref: { value: pt.base, label: `계획 ${pt.base}회` } });
@@ -588,3 +593,16 @@ function renderAll() { renderLog(); renderStats(); if (S.view === "settings") re
   backfill(); scheduleSync();
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 })();
+
+/* 복용 현황의 날짜를 누르면: 기록이 있는 날은 기록 탭의 그날로, 기록이 없는 날은 그날 기록 추가 창 */
+$("#controlCard").onclick = e => {
+  const b = e.target.closest("[data-day]"); if (!b) return;
+  const d = b.dataset.day;
+  const hasEvents = S.events.some(x => A.evDate(x) === d);
+  switchView("log");
+  if (!hasEvents) { const ts = A.parseYmd(d); ts.setHours(8, 0, 0, 0); openEdit({ id: uid(), ts: ts.getTime(), puffs: 1, tags: [], note: "" }, true); return; }
+  const idx = [...new Set(S.events.map(A.evDate))].indexOf(d);
+  if (idx >= S.shown) { S.shown = idx + 1; renderLog(); }
+  const el = document.getElementById(`day-${d}`);
+  if (el) { el.scrollIntoView({ behavior: "smooth", block: "start" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1600); }
+};
