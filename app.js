@@ -2,7 +2,7 @@ import { store } from "./store.js";
 import * as A from "./analysis.js";
 import { currentWeather, weatherAt, dailyRange, searchPlace, placeName } from "./weather.js";
 
-const VERSION = "1.5.0";
+const VERSION = "1.5.1";
 const TAGS = [["exercise", "운동"], ["cold", "감기·기침"], ["night", "밤에 깸"], ["smoke", "담배 연기"], ["dust", "먼지·청소"],
   ["pollen", "꽃가루"], ["pet", "반려동물"], ["chill", "찬 공기"], ["stress", "스트레스"], ["smell", "강한 냄새"],
   ["cooking", "요리 연기"], ["mold", "곰팡이"], ["hvac", "에어컨·난방"]];
@@ -334,42 +334,51 @@ function barChart(el, items, { height = 190, fmt = r1, every = 0, mark = [], ref
 }
 
 function divRows(cmp) {
-  const ok = cmp.rows.filter(r => r.n >= 3);
+  const ok = cmp.rows.filter(r => r.n >= A.INSIGHT_MIN_N);
   const maxAbs = Math.max(0.5, ...ok.map(r => Math.abs(r.diff)));
   return `<div class="axis-note"><div></div><div><span>덜 씀</span><span>평균 ${r1(cmp.overall)}회</span><span>더 씀</span></div><div></div></div>` +
     cmp.rows.map(r => {
       if (!r.n) return `<div class="drow thin"><div class="name">${esc(r.name)}</div><div class="track"></div><div class="figs">없음</div></div>`;
       const w = Math.min(50, (Math.abs(r.diff) / maxAbs) * 50);
       const bar = Math.abs(r.diff) < 0.05 ? "" : r.diff > 0 ? `<div class="bar more" style="left:50%;width:${w}%"></div>` : `<div class="bar less" style="right:50%;width:${w}%"></div>`;
-      return `<div class="drow${r.n < 3 ? " thin" : ""}"><div class="name">${esc(r.name)}<small>${r.n}일</small></div><div class="track">${bar}</div><div class="figs">${r1(r.avg)}회<span>${r.diff >= 0 ? "+" : "−"}${r1(Math.abs(r.diff))}</span></div></div>`;
+      return `<div class="drow${r.n < A.INSIGHT_MIN_N ? " thin" : ""}"><div class="name">${esc(r.name)}<small>${r.n}일</small></div><div class="track">${bar}</div><div class="figs">${r1(r.avg)}회<span>${r.diff >= 0 ? "+" : "−"}${r1(Math.abs(r.diff))}</span></div></div>`;
     }).join("");
 }
 function insight(rows, what) {
-  const ok = rows.filter(r => r.n >= 3);
-  if (ok.length < 2) return `<div class="insight"><span>${what}별로 3일 넘게 기록이 쌓이면 어디서 더 쓰는지 알려 드려요.</span></div>`;
-  const more = ok.filter(r => r.diff >= 0.2).sort((a, b) => b.diff - a.diff).slice(0, 3);
-  const less = ok.filter(r => r.diff <= -0.2).sort((a, b) => a.diff - b.diff).slice(0, 3);
+  const N = A.INSIGHT_MIN_N, DF = A.INSIGHT_MIN_DIFF;
+  const ok = rows.filter(r => r.n >= N);
+  if (ok.length < 2) return `<div class="insight"><span>${what}별로 ${N}일 이상 기록이 쌓이면 어디서 더 쓰는지 알려 드려요.</span></div>`;
+  const more = ok.filter(r => r.diff >= DF).sort((a, b) => b.diff - a.diff).slice(0, 3);
+  const less = ok.filter(r => r.diff <= -DF).sort((a, b) => a.diff - b.diff).slice(0, 3);
   const lst = a => a.map(r => `${esc(r.name)}(${r1(r.avg)}회)`).join(", ");
   let h = "";
   if (more.length) h += `<div><b class="more">더 많이 씀</b> ${lst(more)}</div>`;
   if (less.length) h += `<div><b class="less">덜 씀</b> ${lst(less)}</div>`;
-  return `<div class="insight">${h || `<span>${what}에 따른 차이가 아직 크지 않아요 (하루 0.2회 미만).</span>`}</div>`;
+  return `<div class="insight">${h || `<span>${what}에 따른 뚜렷한 차이는 아직 없어요 (하루 ${DF}회 이상 차이 나는 조건이 없음).</span>`}</div>`;
 }
 
 function renderStats() {
   if (S.view !== "stats") return;
   const t = today();
-  const days = A.dailyCounts(S.events, t);
+  const days = A.completedDays(S.events, t); // 끝난 날만 (오늘·오후에 시작한 첫날 제외)
   const locsCache = A.dayLocations(days, S.events, fallbackLoc());
   $("#statsEmpty").hidden = !!days.length; $("#statsBody").hidden = !days.length;
-  if (!days.length) { $("#statsLine").textContent = ""; return; }
-  $("#statsLine").textContent = `${prettyDate(days[0].date)}부터 ${days.length}일 · 총 ${days.reduce((a, d) => a + d.puffs, 0)}회`;
+  if (!days.length) {
+    $("#statsLine").textContent = "";
+    $("#statsEmpty").innerHTML = S.events.length
+      ? `<p>오늘 기록은 저장됐어요. 분석은 하루가 끝난 날부터 계산해서 내일부터 나와요.</p><p class="sub">진행 중인 오늘이나 저녁에 처음 시작한 날을 넣으면 평균이 실제보다 낮게 보여서 빼고 계산해요.</p>`
+      : `<p>기록이 쌓이면 여기에 월·분기·연 평균, 시간대, 계절, 날씨·미세먼지별 패턴이 나타나요.</p><p class="sub">기록 탭에서 흡입할 때마다 버튼을 눌러 주세요. 버튼을 누르지 않은 날은 0회로 계산해요.</p>`;
+    return;
+  }
+  $("#statsLine").textContent = `${prettyDate(days[0].date)} ~ ${prettyDate(days[days.length - 1].date)} · ${days.length}일 · 총 ${days.reduce((a, d) => a + d.puffs, 0)}회 (진행 중인 오늘은 빼고 계산)`;
 
   const T = A.tiles(days, t), P = plan(), pt = A.planTotals(P);
   const tdt = A.parseYmd(t), y = tdt.getFullYear(), m = tdt.getMonth() + 1, q = Math.ceil(m / 3);
   const inQ = d => { const dd = A.parseYmd(d.date); return dd.getFullYear() === y && Math.ceil((dd.getMonth() + 1) / 3) === q; };
   const ups = { month: A.upDays(days.filter(d => d.date.startsWith(`${y}-${A.pad(m)}`)), P), quarter: A.upDays(days.filter(inQ), P), year: A.upDays(days.filter(d => d.date.startsWith(`${y}-`)), P), all: A.upDays(days, P) };
-  const tile = (s, k) => `<div class="tile"><div class="k">${s.label} 하루 평균</div><div class="v">${s.n ? r1(s.avg) : "–"}<small>회</small></div><div class="n">${s.n}일 · 증량 ${ups[k]}일</div></div>`;
+  const tile = (s, k) => s.n
+    ? `<div class="tile"><div class="k">${s.label} 하루 평균</div><div class="v">${r1(s.avg)}<small>회</small></div><div class="n">${s.n}일 · 증량 ${ups[k]}일</div></div>`
+    : `<div class="tile"><div class="k">${s.label} 하루 평균</div><div class="v">–</div><div class="n">끝난 날이 아직 없어요</div></div>`;
   $("#tiles").innerHTML = tile(T.month, "month") + tile(T.quarter, "quarter") + tile(T.year, "year") + tile(T.all, "all");
 
   // 최근 7일(어제까지) 복용 현황: 정기 복용 흡입기라 "자주 썼는지"가 아니라 계획대로였는지·증량한 날이 며칠인지를 본다
@@ -401,7 +410,7 @@ function renderStats() {
 
   // 날씨 비교: 전체 / 실외에서 쓴 횟수만 / 실내에서 쓴 횟수만 (0회 날 포함, 기간은 같음)
   const pick = S.wxFilter === "out" ? S.events.filter(e => e.place === "out" || e.place === "move") : S.wxFilter === "in" ? S.events.filter(e => e.place === "in") : S.events;
-  const fdays = S.wxFilter === "all" ? days : A.dailyCounts(pick, t, days[0].date);
+  const fdays = S.wxFilter === "all" ? days : A.dailyCounts(pick, t, days[0].date).filter(d => d.date < t);
   const daysWx = fdays.map(d => { const l = locsCache.get(d.date); const rec = l && S.daily.get(`${d.date}@${l.key}`); return { ...d, wx: rec || null }; });
   const wc = A.weatherCompare(daysWx);
   const syncing = S.syncing ? " · 날씨 기록 가져오는 중…" : "";
@@ -493,12 +502,12 @@ async function shareOrDownload(blob, name, title) {
 S.rp = 90;
 document.querySelectorAll("[data-rp]").forEach(b => { b.onclick = () => { S.rp = +b.dataset.rp; document.querySelectorAll("[data-rp]").forEach(x => x.setAttribute("aria-pressed", x === b)); }; });
 $("#reportBtn").onclick = async () => {
-  const t = today(), all = A.dailyCounts(S.events, t);
-  if (!all.length) { toast("기록이 쌓이면 요약을 만들 수 있어요"); return; }
+  const t = today(), all = A.completedDays(S.events, t);
+  if (!all.length) { toast("하루가 끝난 기록이 생기면 요약을 만들 수 있어요"); return; }
   $("#reportBtn").disabled = true;
   try {
     const R = await import("./report.js");
-    const to = all.length > 1 ? A.addDays(t, -1) : t; // 끝난 날까지만
+    const to = all[all.length - 1].date; // 끝난 날까지만
     let from = S.rp ? A.addDays(to, -(S.rp - 1)) : all[0].date;
     if (from < all[0].date) from = all[0].date;
     const locs = A.dayLocations(all, S.events, fallbackLoc());

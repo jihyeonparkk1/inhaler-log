@@ -248,3 +248,15 @@ export function statusSummary(days, today, plan = DEFAULT_PLAN, lastN = 7) {
 }
 /** 기간 안에서 증량(또는 그 이상)한 날 수 */
 export const upDays = (days, plan = DEFAULT_PLAN) => days.filter(d => { const s = dayStatus(d.puffs, plan); return s === "up" || s === "over"; }).length;
+
+/** 분석에 쓰는 날: 끝난 날만(오늘 제외 — 저녁 복용 전이라 적게 보임).
+ *  첫 기록이 오후에 시작됐으면 그날은 아침 복용이 빠진 "반쪽 날"이라 뺀다. */
+export function completedDays(events, today) {
+  if (!events.length) return [];
+  const days = dailyCounts(events, today).filter(d => d.date < today);
+  const firstTs = Math.min(...events.map(e => e.ts));
+  if (days.length && new Date(firstTs).getHours() >= 12 && days[0].date === evDate({ ts: firstTs })) days.shift();
+  return days;
+}
+/** 결론으로 말할 만한 차이: 5일 이상, 하루 0.5회 이상 */
+export const INSIGHT_MIN_N = 5, INSIGHT_MIN_DIFF = 0.5;

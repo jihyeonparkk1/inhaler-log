@@ -44,11 +44,12 @@ export function reportData({ events, days, daysWx, plan, from, to }) {
   // 더/덜 쓴 조건: 날씨·계절·요일 비교에서 3일 이상·0.2회 이상 차이 나는 것
   const conds = [];
   const wc = A.weatherCompare(rw);
-  for (const s of wc.sections) for (const r of s.rows) if (r.n >= 3) conds.push({ label: s.title.startsWith("비") ? r.name : `${s.title.split(" ")[0]} ${r.name}`, ...r, base: s.overall });
+  const N = A.INSIGHT_MIN_N, DF = A.INSIGHT_MIN_DIFF;
+  for (const s of wc.sections) for (const r of s.rows) if (r.n >= N) conds.push({ label: s.title.startsWith("비") ? r.name : `${s.title.split(" ")[0]} ${r.name}`, ...r, base: s.overall });
   const sc = A.seasonCompare(rd);
-  for (const r of sc.rows) if (r.n >= 3) conds.push({ label: `${r.name}`, ...r, base: sc.overall });
-  const more = conds.filter(c => c.diff >= 0.2).sort((a, b) => b.diff - a.diff).slice(0, 5);
-  const less = conds.filter(c => c.diff <= -0.2).sort((a, b) => a.diff - b.diff).slice(0, 4);
+  for (const r of sc.rows) if (r.n >= N) conds.push({ label: `${r.name}`, ...r, base: sc.overall });
+  const more = conds.filter(c => c.diff >= DF).sort((a, b) => b.diff - a.diff).slice(0, 5);
+  const less = conds.filter(c => c.diff <= -DF).sort((a, b) => a.diff - b.diff).slice(0, 4);
 
   // 월별
   const months = new Map();
@@ -166,7 +167,7 @@ export function drawReport(D, plan, tagNames) {
   const listCol = (items, x, title, color) => {
     let y = y0 + 80;
     txt(ctx, title, x, y, { size: 22, weight: 700, color }); y += 40;
-    if (!items.length) { txt(ctx, "뚜렷한 차이 없음 (3일 이상인 조건 중)", x, y, { size: 20, color: C.muted }); return; }
+    if (!items.length) { txt(ctx, `뚜렷한 차이 없음 (${A.INSIGHT_MIN_N}일 이상·하루 ${A.INSIGHT_MIN_DIFF}회 이상 차이 기준)`, x, y, { size: 20, color: C.muted }); return; }
     for (const c of items) { txt(ctx, `• ${c.label}`, x, y, { size: 21 }); txt(ctx, `${r1(c.avg)}회 (${c.diff >= 0 ? "+" : "−"}${r1(Math.abs(c.diff))}) · ${c.n}일`, x + CW / 2 - 30, y, { size: 20, color: C.muted, align: "right" }); y += 36; }
   };
   listCol(D.more, M, "더 많이 쓴 조건", C.up);

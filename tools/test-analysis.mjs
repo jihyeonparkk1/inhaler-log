@@ -113,3 +113,11 @@ const ss = A.statusSummary(pd, "2026-11-20");
 assert.deepEqual(ss, { days: 7, none: 1, less: 1, routine: 2, up: 2, over: 1 }); // 오늘(20일, 1회)은 제외
 assert.equal(A.upDays(pd), 3);
 console.log("plan tests: all passed");
+
+// 12) 끝난 날만: 오늘 제외, 오후에 시작한 첫날 제외
+const ce = [ev("2026-11-17", 21), ev("2026-11-18", 8), ev("2026-11-18", 22), ev("2026-11-19", 8), ev("2026-11-20", 8)];
+assert.deepEqual(A.completedDays(ce, "2026-11-20").map(d => [d.date, d.puffs]), [["2026-11-18", 2], ["2026-11-19", 1]]);
+const ce2 = [ev("2026-11-17", 8), ev("2026-11-17", 22), ev("2026-11-18", 8)];
+assert.deepEqual(A.completedDays(ce2, "2026-11-18").map(d => d.date), ["2026-11-17"]); // 아침에 시작한 첫날은 그대로
+assert.deepEqual(A.completedDays([ev("2026-11-20", 8)], "2026-11-20"), []);
+console.log("completed-day tests: all passed");
