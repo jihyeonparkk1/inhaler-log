@@ -2,7 +2,7 @@ import { store } from "./store.js";
 import * as A from "./analysis.js";
 import { currentWeather, weatherAt, dailyRange, searchPlace, placeName } from "./weather.js";
 
-const VERSION = "1.5.1";
+const VERSION = "1.5.2";
 const TAGS = [["exercise", "운동"], ["cold", "감기·기침"], ["night", "밤에 깸"], ["smoke", "담배 연기"], ["dust", "먼지·청소"],
   ["pollen", "꽃가루"], ["pet", "반려동물"], ["chill", "찬 공기"], ["stress", "스트레스"], ["smell", "강한 냄새"],
   ["cooking", "요리 연기"], ["mold", "곰팡이"], ["hvac", "에어컨·난방"]];
@@ -381,18 +381,19 @@ function renderStats() {
     : `<div class="tile"><div class="k">${s.label} 하루 평균</div><div class="v">–</div><div class="n">끝난 날이 아직 없어요</div></div>`;
   $("#tiles").innerHTML = tile(T.month, "month") + tile(T.quarter, "quarter") + tile(T.year, "year") + tile(T.all, "all");
 
-  // 최근 7일(어제까지) 복용 현황: 정기 복용 흡입기라 "자주 썼는지"가 아니라 계획대로였는지·증량한 날이 며칠인지를 본다
-  const W = A.statusSummary(days, t, P, 7);
-  const upTotal = W.up + W.over;
+  // 복용 현황: 기록한 전체 기간(끝난 날)의 계획대로·증량·적게 일수. 정기 복용 흡입기라 "자주 썼는지"가 아니라 계획 대비를 본다
+  const W = A.statusSummary(days, t, P, Infinity);
+  const R7 = A.statusSummary(days, t, P, 7);
+  const upTotal = W.up + W.over, up7 = R7.up + R7.over;
+  const pct = n => (W.days ? Math.round((n / W.days) * 100) : 0);
   let note;
-  if (!W.days) note = "어제까지의 기록이 쌓이면 최근 7일 동안 계획대로 썼는지, 증량한 날이 며칠인지 보여 드려요.";
-  else if (W.over) note = `계획한 증량(하루 ${pt.up}회)보다 많이 쓴 날이 ${W.over}일 있어요. 담당 의사가 알려 준 행동 계획을 확인해 보세요.`;
-  else if (upTotal >= 3) note = `최근 7일 중 ${upTotal}일 증량했어요. 증량하는 날이 이어지면 담당 의사와 상의해 보세요.`;
+  if (W.over) note = `계획한 증량(하루 ${pt.up}회)보다 많이 쓴 날이 ${W.over}일 있어요. 담당 의사가 알려 준 행동 계획을 확인해 보세요.`;
+  else if (up7 >= 3) note = `최근 7일 중 ${up7}일 증량했어요. 증량하는 날이 이어지면 담당 의사와 상의해 보세요.`;
   else if (W.none || W.less) note = `정기 복용(하루 ${pt.base}회)보다 적게 기록된 날이 ${W.none + W.less}일 있어요. 깜빡하고 기록하지 못했다면 “시간 정해서 추가”로 넣어 주세요.`;
-  else note = `최근 ${W.days}일 동안 계획대로 복용했어요.`;
-  $("#controlCard").className = `card control${W.over || upTotal >= 3 ? " alert" : ""}`;
-  $("#controlCard").innerHTML = `<div class="wk">${[["routine", W.routine], ["up", upTotal], ["less", W.less + W.none]].map(([k, v]) => `<div class="st-${k}"><b>${v}</b>${k === "routine" ? "계획대로" : k === "up" ? "증량" : "적게·없음"}</div>`).join("")}</div>
-    <div><b>최근 ${W.days || 7}일 복용 현황 <small class="sub">(${esc(P.name || "흡입기")} · 평소 아침 ${P.am}·저녁 ${P.pm}, 증량 시 아침 ${P.amUp}·저녁 ${P.pmUp})</small></b><p class="sub">${note}</p></div>`;
+  else note = `기록한 ${W.days}일 동안 증량한 날을 빼면 모두 계획대로 복용했어요.`;
+  $("#controlCard").className = `card control${W.over || up7 >= 3 ? " alert" : ""}`;
+  $("#controlCard").innerHTML = `<div class="wk">${[["routine", W.routine, "계획대로 쓴 날"], ["up", upTotal, "증량한 날"], ["less", W.less + W.none, "적게·기록 없는 날"]].map(([k, v, name]) => `<div class="st-${k}"><b>${v}<small>일</small></b>${name}<span>${pct(v)}%</span></div>`).join("")}</div>
+    <div><b>전체 ${W.days}일 복용 현황 <small class="sub">(${esc(P.name || "흡입기")} · 평소 아침 ${P.am}·저녁 ${P.pm}, 증량 시 아침 ${P.amUp}·저녁 ${P.pmUp})</small></b><p class="sub">${note}</p><p class="sub">최근 7일: 계획대로 ${R7.routine}일 · 증량 ${up7}일 · 적게·없음 ${R7.less + R7.none}일</p></div>`;
 
   const ps = A.periodSeries(days, S.period);
   barChart($("#periodChart"), ps.map(p => ({ label: p.label, value: p.avg, tip: `${p.full} · 하루 ${r1(p.avg)}회 · ${p.n}일 · 총 ${p.sum}회` })), { mark: [ps.length - 1], every: ps.length <= 8 ? 1 : 0, ref: { value: pt.base, label: `계획 ${pt.base}회` } });
