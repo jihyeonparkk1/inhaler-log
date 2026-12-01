@@ -195,3 +195,7 @@ dialog form{display:flex;flex-direction:column;gap:10px;padding:20px}
 .dlist b{width:100%;font-size:.8rem;color:var(--muted)}
 .dlist button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 10px;font-size:.8rem;font-variant-numeric:tabular-nums}
 .flash .daygroup{outline:2px solid var(--accent);transition:outline-color 1s}
+/* 복용 현황: "n/전체일" 한 줄 유지 (1년 넘게 써도 폰 폭에 맞게) */
+.control .wk div{padding:6px 4px}
+.control .wk b{white-space:nowrap;font-size:clamp(1rem,4.6vw,1.3rem)}
+.control .wk b small{font-size:.6rem;color:var(--muted)}

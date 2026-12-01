@@ -79,11 +79,11 @@ export function drawReport(D, plan, tagNames) {
   const pct = n => (D.nDays ? Math.round((n / D.nDays) * 100) : 0);
   const tiles = [
     ["하루 평균", `${r1(D.avg)}회`, `총 ${D.total}회`, C.ink],
-    ["계획대로", `${D.cnt.routine}일`, `${pct(D.cnt.routine)}% · 하루 ${D.pt.base}회`, C.routine],
-    ["증량한 날", `${D.cnt.up + D.cnt.over}일`, `${pct(D.cnt.up + D.cnt.over)}%${D.cnt.over ? ` · ${D.pt.up + 1}회↑ ${D.cnt.over}일` : ` · 하루 ${D.pt.base + 1}–${D.pt.up}회`}`, D.cnt.over ? C.over : C.up],
-    ["계획보다 적게", `${D.cnt.less}일`, `${pct(D.cnt.less)}% · 하루 ${D.pt.base > 2 ? `1–${D.pt.base - 1}` : 1}회`, C.less],
-    ["기록 없음 (0회)", `${D.cnt.none}일`, `${pct(D.cnt.none)}%`, C.muted],
-    ["야간 사용 (0–6시)", `${D.night}회`, `${D.nightDays}일`, C.ink],
+    ["계획대로 · 하루 " + D.pt.base + "회", `${D.cnt.routine}일`, `${D.nDays}일 중 ${pct(D.cnt.routine)}%`, C.routine],
+    [`증량한 날 · ${D.cnt.over ? `${D.pt.up + 1}회↑ ${D.cnt.over}일 포함` : `하루 ${D.pt.base + 1}–${D.pt.up}회`}`, `${D.cnt.up + D.cnt.over}일`, `${D.nDays}일 중 ${pct(D.cnt.up + D.cnt.over)}%`, D.cnt.over ? C.over : C.up],
+    [`계획보다 적게 · 하루 ${D.pt.base > 2 ? `1–${D.pt.base - 1}` : 1}회`, `${D.cnt.less}일`, `${D.nDays}일 중 ${pct(D.cnt.less)}%`, C.less],
+    ["기록 없음 (0회)", `${D.cnt.none}일`, `${D.nDays}일 중 ${pct(D.cnt.none)}%`, C.muted],
+    ["야간 사용 (0–6시)", `${D.night}회`, `${D.nDays}일 중 ${D.nightDays}일`, C.ink],
   ];
   const tw = (CW - 40) / 3, th = 118;
   tiles.forEach(([k, v, s, col], i) => {
