@@ -214,3 +214,6 @@ dialog form{display:flex;flex-direction:column;gap:10px;padding:20px}
 .sleepsum b{display:block;font-size:1.05rem;color:var(--ink)}
 .sleeprow{display:grid;grid-template-columns:5.2em 1fr;gap:2px 8px;padding:7px 0;border-top:1px solid var(--line);font-size:.85rem}
 .sleeprow .d{font-weight:600}.sleeprow .m{color:var(--muted);grid-column:2}.sleeprow .p{color:var(--more,#d0702f);grid-column:2}
+
+.steps{padding-left:1.3em;margin:8px 0 12px;font-size:.92rem;line-height:1.6}.steps li{margin-bottom:4px}
+label.busy{opacity:.55;pointer-events:none}

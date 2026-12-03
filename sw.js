@@ -1,6 +1,6 @@
 // 앱 화면 파일만 캐시해 오프라인에서도 열리게 한다. 날씨 API 요청은 건드리지 않는다.
-const CACHE = "inhaler-v1.7.1";
-const SHELL = ["./", "index.html", "style.css", "app.js", "analysis.js", "store.js", "weather.js", "report.js", "manifest.webmanifest",
+const CACHE = "inhaler-v1.8.0";
+const SHELL = ["./", "index.html", "style.css", "app.js", "analysis.js", "store.js", "weather.js", "report.js", "healthimport.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())); });

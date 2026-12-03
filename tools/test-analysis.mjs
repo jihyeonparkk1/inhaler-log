@@ -164,3 +164,20 @@ console.log("completed-day tests: all passed");
   assert.equal(n0.wakes.length, 1); assert.equal(n0.puffs.length, 1); assert.equal(n0.puffs[0].duringWake, true);
   console.log("sleep tests: all passed");
 }
+
+// 15) 건강 앱 내보내기 XML: 조각이 레코드 중간에서 끊겨도 빠짐없이
+{
+  const H = await import("../healthimport.js");
+  assert.equal(H.parseHealthDate("2026-12-02 23:40:00 +0900"), Date.parse("2026-12-02T23:40:00+09:00"));
+  const rec = (a, b, v) => `<Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Watch" device="&lt;&lt;HKDevice&gt;&gt;" creationDate="${b}" startDate="${a}" endDate="${b}" value="${v}"><MetadataEntry key="k" value="v"/></Record>\n`;
+  const xml = `<HealthData><Record type="HKQuantityTypeIdentifierStepCount" startDate="2026-12-02 10:00:00 +0900" endDate="2026-12-02 10:01:00 +0900" value="5"/>` +
+    rec("2026-12-02 23:40:00 +0900", "2026-12-03 06:50:00 +0900", "HKCategoryValueSleepAnalysisInBed") +
+    rec("2026-12-02 23:40:00 +0900", "2026-12-03 02:10:00 +0900", "HKCategoryValueSleepAnalysisAsleepCore") +
+    rec("2026-12-03 02:10:00 +0900", "2026-12-03 02:40:00 +0900", "HKCategoryValueSleepAnalysisAwake") + `</HealthData>`;
+  for (const size of [1, 7, 50, 100000]) {
+    const sc = H.createSleepScanner();
+    for (let i = 0; i < xml.length; i += size) sc.push(xml.slice(i, i + size));
+    assert.deepEqual(sc.done().map(s => s.k), ["inbed", "asleep", "awake"]);
+  }
+  console.log("health export scanner tests: all passed");
+}

@@ -179,29 +179,33 @@
 
     <section class="card">
       <h2>애플 건강 수면</h2>
-      <p class="sub">아이폰 “단축어”로 건강 앱의 수면 기록을 복사해 온 뒤 아래 버튼을 누르세요. 밤에 깬 시각과 야간 흡입을 나란히 볼 수 있어요. 수면 기록도 이 휴대폰 안에만 저장돼요.</p>
+      <p class="sub">건강 앱의 수면 기록을 가져오면 밤에 깬 시각과 야간 흡입을 나란히 볼 수 있어요. 수면 기록도 이 휴대폰 안에만 저장돼요.</p>
+      <ol class="steps">
+        <li><b>건강</b> 앱 → 오른쪽 위 <b>내 사진(프로필)</b> → 맨 아래 <b>모든 건강 데이터 내보내기</b> → <b>내보내기</b></li>
+        <li>잠시 기다리면 공유 창이 떠요 → <b>파일에 저장</b> → <b>저장</b></li>
+        <li>아래 버튼을 누르고 방금 저장한 <b>내보내기.zip</b>을 고르세요</li>
+      </ol>
       <div class="row wrap">
-        <button class="primary" id="sleepPasteBtn" type="button">복사한 수면 기록 붙여넣기</button>
+        <label class="primary filebtn" for="healthFile">건강 앱 파일 고르기</label>
+        <input id="healthFile" type="file" accept=".zip,.xml,application/zip,text/xml" hidden>
         <button class="ghost small" id="sleepClearBtn" type="button" hidden>수면 기록 지우기</button>
       </div>
-      <div id="sleepManual" hidden>
-        <p class="sub">붙여넣기가 막혀 있으면 아래 칸을 길게 눌러 “붙여넣기” 한 뒤 불러오기를 누르세요.</p>
-        <textarea id="sleepText" rows="4" class="sleeptext" placeholder="S|2026-12-02T23:40:00+09:00|2026-12-03T06:50:00+09:00|코어 수면"></textarea>
-        <button class="ghost small" id="sleepTextBtn" type="button">불러오기</button>
-      </div>
       <p class="sub" id="sleepLine"></p>
+      <p class="sub">한 달에 한 번쯤 다시 하면 그동안의 수면이 더해져요. 같은 밤은 겹치지 않아요.</p>
       <details class="howto">
-        <summary>단축어 만드는 법 (처음 한 번)</summary>
+        <summary>다른 방법: 단축어로 가져오기 (고급)</summary>
         <ol>
-          <li><b>단축어</b> 앱 → 오른쪽 위 <b>+</b> → 이름을 “흡입기 수면 보내기”로 바꿔요.</li>
-          <li><b>동작 추가</b> → “<b>건강 샘플 찾기</b>” → 샘플 종류를 <b>수면 분석</b>으로. <b>필터 추가</b> → 시작일 · <b>최근</b> · <b>14일</b>. 정렬은 시작일 · 오래된 항목부터.</li>
-          <li>“<b>각 항목을 반복</b>” 동작을 추가해요(입력: 건강 샘플).</li>
-          <li>반복 <b>안에</b> “<b>텍스트</b>” 동작을 넣고 이렇게 적어요:<br><code>S|시작일|종료일|값</code><br>
-            “시작일”·“종료일”·“값” 자리는 글자를 지우고 키보드 위 <b>변수</b>에서 <b>반복 항목</b>을 고른 뒤, 그 변수를 눌러 각각 <b>시작일</b> / <b>종료일</b> / <b>값</b>으로 바꿔요. 시작일·종료일은 날짜 형식을 <b>ISO 8601</b>로 (시간 포함 켜기).</li>
-          <li>반복 <b>끝 다음</b>에 “<b>텍스트 결합</b>” (입력: 반복 결과, 구분자: <b>새로운 줄</b>) → “<b>클립보드에 복사</b>”를 차례로 넣어요.</li>
-          <li>실행하면 처음 한 번 건강 데이터 접근을 물어봐요 → <b>수면</b> 허용. 그다음 이 앱을 열고 위 버튼을 누르면 끝이에요.</li>
+          <li><b>단축어</b> 앱 → <b>+</b> → “<b>건강 샘플 찾기</b>”(샘플 종류: 수면 분석, 필터: 시작일 최근 14일).</li>
+          <li>“<b>각 항목을 반복</b>” 안에 “<b>텍스트</b>”: <code>S|시작일|종료일|값</code> (반복 항목의 시작일·종료일은 ISO 8601 형식).</li>
+          <li>반복 끝 다음 “<b>텍스트 결합</b>”(새로운 줄) → “<b>클립보드에 복사</b>”.</li>
+          <li>실행한 뒤 아래 버튼을 눌러요.</li>
         </ol>
-        <p class="sub">홈 화면에 단축어를 추가해 두면 아침마다 한 번 눌러 주기 편해요. 같은 밤을 여러 번 넣어도 겹치지 않아요.</p>
+        <button class="ghost small" id="sleepPasteBtn" type="button">복사한 수면 기록 붙여넣기</button>
+        <div id="sleepManual" hidden>
+          <p class="sub">붙여넣기가 막혀 있으면 아래 칸을 길게 눌러 “붙여넣기” 한 뒤 불러오기를 누르세요.</p>
+          <textarea id="sleepText" rows="4" class="sleeptext"></textarea>
+          <button class="ghost small" id="sleepTextBtn" type="button">불러오기</button>
+        </div>
       </details>
     </section>
 

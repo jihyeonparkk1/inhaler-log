@@ -2,7 +2,7 @@ import { store } from "./store.js";
 import * as A from "./analysis.js";
 import { currentWeather, weatherAt, dailyRange, searchPlace, placeName } from "./weather.js";
 
-const VERSION = "1.7.1";
+const VERSION = "1.8.0";
 const TAGS = [["exercise", "운동"], ["cold", "감기·기침"], ["night", "밤에 깸"], ["smoke", "담배 연기"], ["dust", "먼지·청소"],
   ["pollen", "꽃가루"], ["pet", "반려동물"], ["chill", "찬 공기"], ["stress", "스트레스"], ["smell", "강한 냄새"],
   ["cooking", "요리 연기"], ["mold", "곰팡이"], ["hvac", "에어컨·난방"]];
@@ -470,18 +470,33 @@ function sleepStatus() {
   const nights = A.sleepNights(segs);
   $("#sleepLine").textContent = `수면 기록 ${nights.length}밤 · 마지막: ${new Date(segs[segs.length - 1].e).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}`;
 }
+async function addSleep(segs, bad = []) {
+  const before = (S.meta.sleep || []).length;
+  const merged = A.mergeSleep(S.meta.sleep || [], segs);
+  await setMeta("sleep", merged);
+  sleepStatus(); renderStats();
+  const added = merged.length - before, nights = A.sleepNights(segs.filter(x => x.e > Date.now() - 400 * 864e5)).length;
+  toast(`${added ? `수면 ${nights}밤을 가져왔어요` : "이미 다 들어 있는 수면 기록이에요"}${bad.length ? ` (읽지 못한 줄 ${bad.length}개)` : ""}`);
+}
+$("#healthFile").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const line = $("#sleepLine"), label = document.querySelector('label[for="healthFile"]');
+  label.classList.add("busy"); line.textContent = "파일을 읽는 중… 0%";
+  try {
+    const H = await import("./healthimport.js");
+    const segs = await H.readHealthExport(f, { sinceMs: Date.now() - 400 * 864e5, onProgress: p => { line.textContent = `파일을 읽는 중… ${p}%`; } });
+    if (!segs.length) { sleepStatus(); toast("이 파일에는 수면 기록이 없어요. 애플워치를 차고 자거나 시계 앱의 수면 일정을 켜 두면 쌓여요"); return; }
+    await addSleep(segs);
+  } catch (err) { console.error(err); sleepStatus(); toast(`파일을 읽지 못했어요 (${String(err && err.message || err).slice(0, 60)})`); }
+  finally { label.classList.remove("busy"); }
+};
 async function importSleep(text) {
   const { segs, bad } = A.parseSleepText(text);
   if (!segs.length) {
     toast(bad.length ? "수면 기록 형식이 아니에요. 단축어의 텍스트가 S|시작일|종료일|값 인지 확인해 주세요" : "클립보드가 비어 있어요. 단축어를 먼저 실행해 주세요");
     return false;
   }
-  const before = (S.meta.sleep || []).length;
-  const merged = A.mergeSleep(S.meta.sleep || [], segs);
-  await setMeta("sleep", merged);
-  sleepStatus(); renderStats();
-  const added = merged.length - before;
-  toast(`${added ? `수면 구간 ${added}개를 새로 넣었어요` : "이미 다 들어 있는 수면 기록이에요"}${bad.length ? ` (읽지 못한 줄 ${bad.length}개)` : ""}`);
+  await addSleep(segs, bad);
   return true;
 }
 $("#sleepPasteBtn").onclick = async () => {
