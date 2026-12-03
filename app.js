@@ -2,7 +2,7 @@ import { store } from "./store.js";
 import * as A from "./analysis.js";
 import { currentWeather, weatherAt, dailyRange, searchPlace, placeName } from "./weather.js";
 
-const VERSION = "1.6.0";
+const VERSION = "1.6.1";
 const TAGS = [["exercise", "운동"], ["cold", "감기·기침"], ["night", "밤에 깸"], ["smoke", "담배 연기"], ["dust", "먼지·청소"],
   ["pollen", "꽃가루"], ["pet", "반려동물"], ["chill", "찬 공기"], ["stress", "스트레스"], ["smell", "강한 냄새"],
   ["cooking", "요리 연기"], ["mold", "곰팡이"], ["hvac", "에어컨·난방"]];
@@ -513,6 +513,7 @@ $("#reportBtn").onclick = async () => {
   $("#reportBtn").disabled = true;
   try {
     const R = await import("./report.js");
+    if (typeof A.splitDoses !== "function" || typeof R.MEMO_TEMPLATE !== "string") throw new Error("앱 파일이 아직 다 바뀌지 않았어요. 앱을 완전히 닫았다 다시 열어 주세요");
     const to = all[all.length - 1].date; // 끝난 날까지만
     let from = S.rp ? A.addDays(to, -(S.rp - 1)) : all[0].date;
     if (from < all[0].date) from = all[0].date;
@@ -522,7 +523,7 @@ $("#reportBtn").onclick = async () => {
     S.report = { R, D, name: `흡입기기록-요약-${from}~${to}` };
     drawReportNow(memo);
     $("#reportDlg").showModal();
-  } catch (err) { console.error(err); toast("요약을 만들지 못했어요"); }
+  } catch (err) { console.error(err); toast(`요약을 만들지 못했어요 (${String(err && err.message || err).slice(0, 80)})`); }
   finally { $("#reportBtn").disabled = false; }
 };
 function drawReportNow(memo) {
