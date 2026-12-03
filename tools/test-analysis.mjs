@@ -137,3 +137,30 @@ console.log("completed-day tests: all passed");
   assert.deepEqual([s2.routine, s2.extraDay, s2.extraNight], [2, 1, 0]);
   console.log("routine/extra split tests: all passed");
 }
+
+// 14) 애플 건강 수면 (단축어 텍스트)
+{
+  const txt = [
+    "S|2026-12-02T23:40:00+09:00|2026-12-03T02:10:00+09:00|코어 수면",
+    "S|2026-12-03T02:10:00+09:00|2026-12-03T02:40:00+09:00|깨어 있음",
+    "S|2026-12-03T02:40:00+09:00|2026-12-03T06:50:00+09:00|렘 수면",
+    "S|2026-12-02T23:30:00+09:00|2026-12-03T07:00:00+09:00|침대에 있음",
+    "S|2026-12-03T00:00:00+09:00|2026-12-03T01:00:00+09:00|코어 수면",   // 다른 기기와 겹침 → 합집합
+    "S|2026. 12. 3. 오후 1:00|2026. 12. 3. 오후 1:20|코어 수면",          // 낮잠(2시간 미만) → 밤 아님
+    "헛소리",
+  ].join("\n");
+  const { segs, bad } = A.parseSleepText(txt);
+  assert.equal(segs.length, 6); assert.equal(bad.length, 1);
+  assert.equal(segs[3].k, "inbed"); assert.equal(segs[1].k, "awake");
+  assert.equal(new Date(segs[5].s).getHours(), 13);
+  const m = A.mergeSleep(segs, segs.slice(0, 2), Date.parse("2026-12-04T00:00:00+09:00"));
+  assert.equal(m.length, 6);                                                 // 중복은 하나만
+  const puff = { ts: Date.parse("2026-12-03T02:20:00+09:00"), puffs: 1 };
+  const bedtime = { ts: Date.parse("2026-12-02T23:20:00+09:00"), puffs: 1 }, morning = { ts: Date.parse("2026-12-03T07:05:00+09:00"), puffs: 1 };
+  const nights = A.sleepNights(m, [bedtime, puff, morning]);
+  assert.equal(nights.length, 1);
+  const n0 = nights[0];
+  assert.equal(n0.date, "2026-12-03"); assert.equal(n0.asleepMin, 150 + 250); // 23:40–02:10 + 02:40–06:50
+  assert.equal(n0.wakes.length, 1); assert.equal(n0.puffs.length, 1); assert.equal(n0.puffs[0].duringWake, true);
+  console.log("sleep tests: all passed");
+}

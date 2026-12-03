@@ -204,3 +204,13 @@ dialog form{display:flex;flex-direction:column;gap:10px;padding:20px}
 .repmemo{display:block;margin:10px 0 4px}
 .repmemo .sub{display:block;margin:2px 0 6px}
 .repmemo textarea{width:100%;box-sizing:border-box;font:inherit;font-size:.9rem;line-height:1.45;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card,var(--bg));color:var(--ink);resize:vertical}
+
+/* 수면 */
+.sleeptext{width:100%;box-sizing:border-box;font:inherit;font-size:.8rem;padding:8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);margin:6px 0}
+.howto{margin-top:8px}.howto summary{cursor:pointer;color:var(--accent,inherit);font-weight:600}
+.howto ol{padding-left:1.2em;margin:8px 0;font-size:.88rem;line-height:1.55}.howto li{margin-bottom:6px}
+.howto code{background:var(--soft);padding:2px 6px;border-radius:6px;font-size:.85rem}
+.sleepsum{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}.sleepsum div{background:var(--soft);border-radius:10px;padding:6px 10px;font-size:.78rem;color:var(--muted)}
+.sleepsum b{display:block;font-size:1.05rem;color:var(--ink)}
+.sleeprow{display:grid;grid-template-columns:5.2em 1fr;gap:2px 8px;padding:7px 0;border-top:1px solid var(--line);font-size:.85rem}
+.sleeprow .d{font-weight:600}.sleeprow .m{color:var(--muted);grid-column:2}.sleeprow .p{color:var(--more,#d0702f);grid-column:2}

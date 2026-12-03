@@ -29,7 +29,7 @@ function roundTop(ctx, x, y, w, h, r) {
 function niceMax(v) { if (v <= 0) return 1; const e = Math.pow(10, Math.floor(Math.log10(v))); for (const s of [1, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (s * e >= v) return s * e; return 10 * e; }
 
 /** 보고서에 들어갈 숫자를 모은다 (그리기와 분리 — node에서 검증 가능) */
-export function reportData({ events, days, plan, from, to }) {
+export function reportData({ events, days, plan, from, to, sleep = [] }) {
   const inRange = d => d >= from && d <= to;
   const re = events.filter(e => inRange(A.evDate(e)));
   const pt = A.planTotals(plan);
@@ -56,6 +56,7 @@ export function reportData({ events, days, plan, from, to }) {
     nightExtra, nightExtraDays: rd.filter(d => d.extraNight > 0).length, nightExtraPerWeek: weeks ? nightExtra / weeks : 0,
     days: rd, hourRoutine: sp.hourRoutine, hourExtra: sp.hourExtra,
     places: A.placeSplit(re), tags: re, notes, monthly,
+    sleep: A.sleepNights(sleep, re).filter(nt => inRange(nt.date)),
   };
 }
 
@@ -201,6 +202,11 @@ export function drawReport(D, plan, tagNames, memo = MEMO_TEMPLATE) {
     } else my = wrap(ctx, line.replace(/^[•·\-*]\s*/, ""), bx + 50, my, bwid - 76, 32, { size: 22 }) + 8;
   }
   const extras = [];
+  if (D.sleep.length) {
+    const sl = D.sleep, avg = Math.round(sl.reduce((a, nt) => a + nt.asleepMin, 0) / sl.length);
+    const woke = sl.filter(nt => nt.wakes.length).length, puffed = sl.filter(nt => nt.puffs.length).length, both = sl.filter(nt => nt.puffs.some(p => p.duringWake)).length;
+    extras.push(["수면(애플 건강)", `${sl.length}밤 · 평균 ${Math.floor(avg / 60)}시간 ${avg % 60}분 · 중간에 깬 밤 ${woke} · 자는 중 흡입한 밤 ${puffed}${puffed ? ` (그중 깼을 때 ${both})` : ""}`]);
+  }
   if (D.notes.length) extras.push(["기록 메모", D.notes.slice(0, 4).map(n => { const d = new Date(n.ts); return `${d.getMonth() + 1}/${d.getDate()} ${n.text}`; }).join(" · ")]);
   const tc = A.tagCounts(D.tags, tagNames).filter(t => t.n > 0).slice(0, 6).map(t => `${t.name} ${t.n}`).join(" · ");
   if (tc) extras.push(["기록된 상황", tc]);
@@ -208,7 +214,7 @@ export function drawReport(D, plan, tagNames, memo = MEMO_TEMPLATE) {
   if (pl) extras.push(["있던 곳", pl]);
   if (extras.length && my < bottom - 30) {
     ctx.fillStyle = C.line; ctx.fillRect(bx + 26, my - 10, bwid - 52, 1.5); my += 22;
-    for (const [k, v] of extras) { if (my > bottom) break; txt(ctx, k, bx + 26, my, { size: 19, weight: 700, color: C.muted }); my = wrap(ctx, v, bx + 150, my, bwid - 176, 28, { size: 19, color: C.muted }); }
+    for (const [k, v] of extras) { if (my > bottom) break; txt(ctx, k, bx + 26, my, { size: 19, weight: 700, color: C.muted }); my = wrap(ctx, v, bx + 196, my, bwid - 222, 28, { size: 19, color: C.muted }); }
   }
 
   // 꼬리말 (한 줄)

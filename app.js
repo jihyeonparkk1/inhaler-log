@@ -2,7 +2,7 @@ import { store } from "./store.js";
 import * as A from "./analysis.js";
 import { currentWeather, weatherAt, dailyRange, searchPlace, placeName } from "./weather.js";
 
-const VERSION = "1.6.1";
+const VERSION = "1.7.0";
 const TAGS = [["exercise", "운동"], ["cold", "감기·기침"], ["night", "밤에 깸"], ["smoke", "담배 연기"], ["dust", "먼지·청소"],
   ["pollen", "꽃가루"], ["pet", "반려동물"], ["chill", "찬 공기"], ["stress", "스트레스"], ["smell", "강한 냄새"],
   ["cooking", "요리 연기"], ["mold", "곰팡이"], ["hvac", "에어컨·난방"]];
@@ -440,7 +440,61 @@ function renderStats() {
   const tc = A.tagCounts(S.events, TAGS);
   $("#tagCard").hidden = !tc.length;
   $("#tagRows").innerHTML = tc.map(x => `<div class="tagrow"><span>${esc(x.name)}</span><span class="num">${x.n}회</span></div>`).join("");
+  renderSleep();
 }
+
+/* ---------- 수면 (애플 건강 → 단축어) ---------- */
+const durTxt = min => `${Math.floor(min / 60)}시간${min % 60 ? ` ${min % 60}분` : ""}`;
+function renderSleep() {
+  const segs = S.meta.sleep || [];
+  $("#sleepCard").hidden = !segs.length;
+  if (!segs.length) return;
+  const nights = A.sleepNights(segs, S.events).slice(-14).reverse();
+  if (!nights.length) { $("#sleepRows").innerHTML = `<p class="sub">밤잠으로 볼 만한 기록(2시간 이상)이 아직 없어요.</p>`; return; }
+  const avg = Math.round(nights.reduce((a, n) => a + n.asleepMin, 0) / nights.length);
+  const woke = nights.filter(n => n.wakes.length).length, puffN = nights.filter(n => n.puffs.length).length;
+  const both = nights.filter(n => n.puffs.some(p => p.duringWake)).length;
+  $("#sleepSub").textContent = `애플 건강 수면 기록 · 최근 ${nights.length}밤 · 깬 날짜 기준`;
+  $("#sleepRows").innerHTML = `<div class="sleepsum"><div><b>${durTxt(avg)}</b>평균 수면</div><div><b>${woke}밤</b>중간에 깸</div><div><b>${puffN}밤</b>자는 중 흡입</div><div><b>${both}밤</b>깼을 때 흡입</div></div>` +
+    nights.map(n => {
+      const d = A.parseYmd(n.date);
+      const wk = n.wakes.length ? `깸 ${n.wakes.length}번 (${n.wakes.map(w => hm(w.s)).join(", ")})` : "중간에 안 깸";
+      const pf = n.puffs.length ? `흡입 ${n.puffs.reduce((a, p) => a + p.n, 0)}회 (${n.puffs.map(p => hm(p.ts) + (p.duringWake ? " 깼을 때" : "")).join(", ")})` : "";
+      return `<div class="sleeprow"><span class="d">${d.getMonth() + 1}/${d.getDate()}(${A.WEEKDAYS[d.getDay()]})</span><span>${hm(n.start)}–${hm(n.end)} · ${durTxt(n.asleepMin)}${n.staged ? "" : " (침대에 있던 시간)"}</span><span class="m">${wk}</span>${pf ? `<span class="p">${pf}</span>` : ""}</div>`;
+    }).join("");
+}
+function sleepStatus() {
+  const segs = S.meta.sleep || [];
+  $("#sleepClearBtn").hidden = !segs.length;
+  if (!segs.length) { $("#sleepLine").textContent = "아직 가져온 수면 기록이 없어요."; return; }
+  const nights = A.sleepNights(segs);
+  $("#sleepLine").textContent = `수면 기록 ${nights.length}밤 · 마지막: ${new Date(segs[segs.length - 1].e).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}`;
+}
+async function importSleep(text) {
+  const { segs, bad } = A.parseSleepText(text);
+  if (!segs.length) {
+    toast(bad.length ? "수면 기록 형식이 아니에요. 단축어의 텍스트가 S|시작일|종료일|값 인지 확인해 주세요" : "클립보드가 비어 있어요. 단축어를 먼저 실행해 주세요");
+    return false;
+  }
+  const before = (S.meta.sleep || []).length;
+  const merged = A.mergeSleep(S.meta.sleep || [], segs);
+  await setMeta("sleep", merged);
+  sleepStatus(); renderStats();
+  const added = merged.length - before;
+  toast(`${added ? `수면 구간 ${added}개를 새로 넣었어요` : "이미 다 들어 있는 수면 기록이에요"}${bad.length ? ` (읽지 못한 줄 ${bad.length}개)` : ""}`);
+  return true;
+}
+$("#sleepPasteBtn").onclick = async () => {
+  let text = "";
+  try { text = await navigator.clipboard.readText(); } catch { /* 권한 없음 → 직접 붙여넣기 */ }
+  if (text) { await importSleep(text); return; }
+  $("#sleepManual").hidden = false; $("#sleepText").focus();
+};
+$("#sleepTextBtn").onclick = async () => { if (await importSleep($("#sleepText").value)) { $("#sleepText").value = ""; $("#sleepManual").hidden = true; } };
+$("#sleepClearBtn").onclick = async () => {
+  if (!confirm("가져온 수면 기록을 모두 지울까요? 흡입 기록은 그대로예요. (단축어로 다시 가져올 수 있어요)")) return;
+  await setMeta("sleep", null); sleepStatus(); renderStats(); toast("수면 기록을 지웠어요");
+};
 
 /* ---------- 화면: 설정 ---------- */
 async function renderSettings() {
@@ -456,6 +510,7 @@ async function renderSettings() {
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   $("#installCard").hidden = !!standalone;
   $("#versionLine").textContent = `버전 ${VERSION}`;
+  sleepStatus();
   const P = plan();
   for (const k of ["am", "pm", "amUp", "pmUp"]) if (document.activeElement !== $(`#plan-${k}`)) $(`#plan-${k}`).value = P[k];
   if (document.activeElement !== $("#plan-name")) $("#plan-name").value = P.name;
@@ -488,7 +543,7 @@ $("#planForm").onchange = async () => {
 };
 $("#planForm").onsubmit = e => e.preventDefault();
 $("#exportBtn").onclick = async () => {
-  const data = { app: "inhaler-log", version: 1, exportedAt: new Date().toISOString(), events: S.events, meta: { manualLoc: S.meta.manualLoc || null, plan: S.meta.plan || null } };
+  const data = { app: "inhaler-log", version: 1, exportedAt: new Date().toISOString(), events: S.events, meta: { manualLoc: S.meta.manualLoc || null, plan: S.meta.plan || null, sleep: S.meta.sleep || null, reportMemo: S.meta.reportMemo ?? null } };
   const name = `흡입기기록-${today()}.json`;
   const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
   try {
@@ -517,7 +572,7 @@ $("#reportBtn").onclick = async () => {
     const to = all[all.length - 1].date; // 끝난 날까지만
     let from = S.rp ? A.addDays(to, -(S.rp - 1)) : all[0].date;
     if (from < all[0].date) from = all[0].date;
-    const D = R.reportData({ events: S.events, days: all, plan: plan(), from, to });
+    const D = R.reportData({ events: S.events, days: all, plan: plan(), from, to, sleep: S.meta.sleep || [] });
     const memo = S.meta.reportMemo ?? R.MEMO_TEMPLATE;
     $("#repMemo").value = memo;
     S.report = { R, D, name: `흡입기기록-요약-${from}~${to}` };
@@ -559,6 +614,8 @@ $("#importInput").onchange = async e => {
     await store.putMany("events", fresh); sortEvents();
     if (!S.meta.manualLoc && j.meta?.manualLoc) await setMeta("manualLoc", j.meta.manualLoc);
     if (!S.meta.plan && j.meta?.plan) await setMeta("plan", j.meta.plan);
+    if (Array.isArray(j.meta?.sleep)) await setMeta("sleep", A.mergeSleep(S.meta.sleep || [], j.meta.sleep));
+    if (S.meta.reportMemo == null && typeof j.meta?.reportMemo === "string") await setMeta("reportMemo", j.meta.reportMemo);
     renderAll(); toast(`${added}건을 불러왔어요 (이미 있던 ${j.events.length - added}건은 건너뜀)`); backfill(); scheduleSync();
   } catch { toast("이 파일은 흡입기 기록 백업이 아니에요"); }
 };
@@ -594,7 +651,7 @@ function renderAll() { renderLog(); renderStats(); if (S.view === "settings") re
     const [events, daily] = await Promise.all([store.all("events"), store.all("daily")]);
     S.events = events; sortEvents();
     daily.forEach(r => S.daily.set(r.key, r));
-    for (const k of ["lastLoc", "manualLoc", "lastBackup", "place", "plan"]) S.meta[k] = await store.get("meta", k);
+    for (const k of ["lastLoc", "manualLoc", "lastBackup", "place", "plan", "sleep", "reportMemo"]) S.meta[k] = await store.get("meta", k);
     paintPlaceSeg();
   } catch {
     $("#todayLine").textContent = "이 브라우저에서는 기록을 저장할 수 없어요 (개인정보 보호 모드인지 확인해 주세요).";

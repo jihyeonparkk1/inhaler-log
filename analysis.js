@@ -286,3 +286,73 @@ export function splitDoses(events, plan = DEFAULT_PLAN) {
   }
   return { byDay, hourRoutine, hourExtra };
 }
+
+/* ---------- 애플 건강 수면 (단축어로 복사한 텍스트) ----------
+ * 한 줄에 하나: S|시작|끝|값   (시작·끝은 ISO 8601, 값은 "코어 수면"·"깨어 있음"·"침대에 있음" 등) */
+export function sleepKind(v) {
+  const s = String(v || "").toLowerCase();
+  if (/깨어|awake/.test(s)) return "awake";
+  if (/침대|in ?bed|inbed/.test(s)) return "inbed";
+  return "asleep";
+}
+function parseShortcutDate(s) {
+  s = String(s || "").trim();
+  let t = Date.parse(s);
+  if (Number.isFinite(t)) return t;
+  t = Date.parse(s.replace(" ", "T"));                     // 2026-12-02 23:40:00
+  if (Number.isFinite(t)) return t;
+  const m = s.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})\D+?(오전|오후|AM|PM)?\s*(\d{1,2}):(\d{2})(?::(\d{2}))?/i);  // 2026. 12. 2. 오후 11:40
+  if (!m) return NaN;
+  let h = +m[5]; const ap = (m[4] || "").toUpperCase();
+  if ((ap === "오후" || ap === "PM") && h < 12) h += 12;
+  if ((ap === "오전" || ap === "AM") && h === 12) h = 0;
+  return new Date(+m[1], +m[2] - 1, +m[3], h, +m[6], +(m[7] || 0)).getTime();
+}
+export function parseSleepText(text) {
+  const segs = [], bad = [];
+  for (const raw of String(text || "").split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const p = line.split("|").map(x => x.trim());
+    if (p[0] !== "S" || p.length < 4) { bad.push(line); continue; }
+    const s = parseShortcutDate(p[1]), e = parseShortcutDate(p[2]);
+    if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s || e - s > 24 * 3600e3) { bad.push(line); continue; }
+    segs.push({ s, e, k: sleepKind(p.slice(3).join("|")) });
+  }
+  return { segs, bad };
+}
+/** 기존 + 새 구간 합치기 (같은 시작·끝·종류는 하나만), 최근 400일만 */
+export function mergeSleep(old = [], add = [], now = Date.now()) {
+  const map = new Map();
+  for (const x of [...old, ...add]) map.set(`${x.s}|${x.e}|${x.k}`, x);
+  return [...map.values()].filter(x => x.e > now - 400 * 864e5).sort((a, b) => a.s - b.s);
+}
+function unionMinutes(iv) {
+  const a = [...iv].sort((x, y) => x.s - y.s); let tot = 0, cs = -1, ce = -1;
+  for (const x of a) { if (x.s > ce) { if (ce > cs) tot += ce - cs; cs = x.s; ce = x.e; } else ce = Math.max(ce, x.e); }
+  if (ce > cs) tot += ce - cs;
+  return Math.round(tot / 60000);
+}
+/** 밤마다 요약: 깬 날짜 기준. 잠든 시각·깬 시각·잔 시간·중간에 깬 구간, 그 밤의 흡입 */
+export function sleepNights(segs, events = []) {
+  const main = segs.filter(x => x.k !== "inbed");
+  const use = main.length ? main : segs;                 // 수면 단계가 없으면 침대에 있던 시간으로
+  const sorted = [...use].sort((a, b) => a.s - b.s);
+  const sessions = [];
+  for (const x of sorted) {
+    const cur = sessions[sessions.length - 1];
+    if (cur && x.s - cur.e < 3 * 3600e3) { cur.items.push(x); cur.e = Math.max(cur.e, x.e); }
+    else sessions.push({ s: x.s, e: x.e, items: [x] });
+  }
+  return sessions.filter(ss => ss.e - ss.s >= 2 * 3600e3).map(ss => {
+    const asleep = ss.items.filter(x => x.k === "asleep");
+    const start = asleep.length ? Math.min(...asleep.map(x => x.s)) : ss.s;
+    const end = asleep.length ? Math.max(...asleep.map(x => x.e)) : ss.e;
+    // 중간에 깬 구간: 잠든 뒤 ~ 마지막으로 깨기 전 사이의 '깨어 있음' (5분 이상, 겹치면 합침)
+    const aw = ss.items.filter(x => x.k === "awake" && x.s >= start && x.e <= end && x.e - x.s >= 5 * 60000).sort((a, b) => a.s - b.s);
+    const wakes = [];
+    for (const x of aw) { const l = wakes[wakes.length - 1]; if (l && x.s <= l.e) l.e = Math.max(l.e, x.e); else wakes.push({ s: x.s, e: x.e }); }
+    const puffs = events.filter(e => e.ts > start && e.ts < end).map(e => ({ ts: e.ts, n: evPuffs(e), duringWake: wakes.some(w => e.ts >= w.s - 15 * 60000 && e.ts <= w.e + 15 * 60000) }));
+    return { date: ymd(new Date(end)), start, end, asleepMin: asleep.length ? unionMinutes(asleep) : unionMinutes(ss.items), staged: asleep.length > 0, wakes, puffs };
+  });
+}
