@@ -11,14 +11,19 @@ function txt(ctx, s, x, y, { size = 22, weight = 400, color = C.ink, align = "le
   ctx.font = `${weight} ${size}px ${FONT}`; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = base; ctx.fillText(s, x, y);
 }
 function wrap(ctx, s, x, y, maxW, lh, opt = {}) {
+  // 띄어쓰기 단위로 줄바꿈, 한 낱말이 한 줄보다 길 때만 글자 단위로 자름
   ctx.font = `${opt.weight || 400} ${opt.size || 22}px ${FONT}`;
+  const fits = t => ctx.measureText(t).width <= maxW;
   let line = "", yy = y;
-  for (const ch of [...s]) {
-    if (ctx.measureText(line + ch).width > maxW && line) { txt(ctx, line, x, yy, opt); line = ch.trimStart(); yy += lh; }
-    else line += ch;
+  const flush = () => { txt(ctx, line, x, yy, opt); yy += lh; line = ""; ctx.font = `${opt.weight || 400} ${opt.size || 22}px ${FONT}`; };
+  for (const word of String(s).split(/(?<= )/)) {
+    if (fits(line + word.trimEnd())) { line += word; continue; }
+    if (line) flush();
+    if (fits(word.trimEnd())) { line = word; continue; }
+    for (const ch of [...word]) { if (!fits(line + ch) && line) flush(); line += ch; }
   }
-  if (line) txt(ctx, line, x, yy, opt);
-  return yy + lh;
+  if (line.trim()) { txt(ctx, line.trimEnd(), x, yy, opt); yy += lh; }
+  return yy;
 }
 function rule(ctx, y) { ctx.fillStyle = C.line; ctx.fillRect(M, y, CW, 2); }
 function heading(ctx, s, x, y, sub) { txt(ctx, s, x, y, { size: 27, weight: 700 }); if (sub) txt(ctx, sub, x, y + 30, { size: 19, color: C.muted }); }
@@ -60,10 +65,11 @@ export function reportData({ events, days, plan, from, to, sleep = [] }) {
   };
 }
 
+export const OLD_MEMO_LINES = [["일상·운동 시 심한 호흡곤란 없음", "평소 가벼운 일상엔 무리 없으나 계단 오르기 등 급격한 활동 시 간헐적 기침/숨참 있음"]];
 export const MEMO_TEMPLATE = [
   "주요 기침 시간대: 아침 기상 직후 및 밤에 찬 공기 노출 시 깊은 기침",
   "흡입 후 반응: 추가 흡입 시 약 5분 이내 기침 증상 호전",
-  "동반 증상 및 기타: 재채기·맑은 콧물 약간 동반, 일상·운동 시 심한 호흡곤란 없음",
+  "동반 증상 및 기타: 재채기·맑은 콧물 약간 동반, 평소 가벼운 일상엔 무리 없으나 계단 오르기 등 급격한 활동 시 간헐적 기침/숨참 있음",
 ].join("\n");
 
 /** 글씨가 칸을 넘으면 줄여서 한 줄에 */
@@ -123,7 +129,9 @@ export function drawReport(D, plan, tagNames, memo = MEMO_TEMPLATE) {
   heading(ctx, weekly ? "주별 하루 평균 흡입 횟수" : "날짜별 흡입 횟수", M, y0);
   legendRow(ctx, [["정기 복용", C.routine], ["증상시 추가", C.extra], ["부족/누락", C.less]], PW - M, y0 - 4);
   const cx0 = M + 44, cy0 = y0 + 30, cw = CW - 44, ch = 300;
-  const maxV = niceMax(Math.max(B + 2, ...series.map(s => s.routine + s.extra)));
+  const UP = D.pt.up;                                                  // 일일 권장 상한(악화 시 아침·저녁 증량 합)
+  const peak = Math.max(0, ...series.map(s => s.routine + s.extra));
+  const maxV = peak <= UP ? UP : niceMax(peak);                        // 보통은 0–4로 고정해 위쪽 여백 확보
   const yy = v => cy0 + ch - (v / maxV) * ch;
   ctx.strokeStyle = C.line; ctx.lineWidth = 1.5;
   for (let v = 0; v <= maxV; v += maxV <= 6 ? 1 : 2) { ctx.beginPath(); ctx.moveTo(cx0, yy(v)); ctx.lineTo(cx0 + cw, yy(v)); ctx.stroke(); txt(ctx, String(v), cx0 - 10, yy(v) + 7, { size: 18, color: C.muted, align: "right" }); }
@@ -138,6 +146,10 @@ export function drawReport(D, plan, tagNames, memo = MEMO_TEMPLATE) {
     }
     if (s.extra > 0) { ctx.fillStyle = C.extra; roundTop(ctx, x, yy(s.routine + s.extra), bw, yy(s.routine) - yy(s.routine + s.extra) - (s.routine > 0 && bw > 4 ? 1.5 : 0), r); }
   });
+  // 권장 상한: 연한 점선 + 작은 라벨
+  ctx.setLineDash([4, 6]); ctx.lineWidth = 1.5; ctx.strokeStyle = "#a9b4ba";
+  ctx.beginPath(); ctx.moveTo(cx0, yy(UP)); ctx.lineTo(cx0 + cw, yy(UP)); ctx.stroke(); ctx.setLineDash([]);
+  txt(ctx, `일일 권장 상한 ${UP}회`, cx0 + cw - 4, yy(UP) - 8, { size: 16, color: C.muted, align: "right" });
   ctx.setLineDash([10, 7]); ctx.lineWidth = 2; ctx.strokeStyle = C.routine;
   ctx.beginPath(); ctx.moveTo(cx0, yy(B)); ctx.lineTo(cx0 + cw, yy(B)); ctx.stroke(); ctx.setLineDash([]);
   {

@@ -2,7 +2,7 @@ import { store } from "./store.js";
 import * as A from "./analysis.js";
 import { currentWeather, weatherAt, dailyRange, searchPlace, placeName } from "./weather.js";
 
-const VERSION = "1.7.0";
+const VERSION = "1.7.1";
 const TAGS = [["exercise", "운동"], ["cold", "감기·기침"], ["night", "밤에 깸"], ["smoke", "담배 연기"], ["dust", "먼지·청소"],
   ["pollen", "꽃가루"], ["pet", "반려동물"], ["chill", "찬 공기"], ["stress", "스트레스"], ["smell", "강한 냄새"],
   ["cooking", "요리 연기"], ["mold", "곰팡이"], ["hvac", "에어컨·난방"]];
@@ -573,7 +573,8 @@ $("#reportBtn").onclick = async () => {
     let from = S.rp ? A.addDays(to, -(S.rp - 1)) : all[0].date;
     if (from < all[0].date) from = all[0].date;
     const D = R.reportData({ events: S.events, days: all, plan: plan(), from, to, sleep: S.meta.sleep || [] });
-    const memo = S.meta.reportMemo ?? R.MEMO_TEMPLATE;
+    let memo = S.meta.reportMemo ?? R.MEMO_TEMPLATE;
+    for (const [o, n] of R.OLD_MEMO_LINES || []) if (memo.includes(o)) { memo = memo.replace(o, n); setMeta("reportMemo", memo); } // 예전 기본 문구 갱신
     $("#repMemo").value = memo;
     S.report = { R, D, name: `흡입기기록-요약-${from}~${to}` };
     drawReportNow(memo);
