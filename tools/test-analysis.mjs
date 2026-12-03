@@ -121,3 +121,19 @@ const ce2 = [ev("2026-11-17", 8), ev("2026-11-17", 22), ev("2026-11-18", 8)];
 assert.deepEqual(A.completedDays(ce2, "2026-11-18").map(d => d.date), ["2026-11-17"]); // 아침에 시작한 첫날은 그대로
 assert.deepEqual(A.completedDays([ev("2026-11-20", 8)], "2026-11-20"), []);
 console.log("completed-day tests: all passed");
+
+// 13) 정기 복용 vs 추가 흡입 (MART)
+{
+  const evs = [ev("2026-11-18", 8), ev("2026-11-18", 11), ev("2026-11-18", 21), ev("2026-11-18", 23), ev("2026-11-18", 3),
+    ev("2026-11-19", 7, 2), ev("2026-11-19", 16), ev("2026-11-20", 2), ev("2026-11-20", 22)];
+  const sp = A.splitDoses(evs);
+  const d18 = sp.byDay.get("2026-11-18"), d19 = sp.byDay.get("2026-11-19"), d20 = sp.byDay.get("2026-11-20");
+  assert.deepEqual([d18.routine, d18.extra, d18.extraDay, d18.extraNight], [2, 3, 2, 1]); // 8·23시 정기, 11·21시 주간, 3시 야간
+  assert.deepEqual([d19.routine, d19.extra, d19.extraDay], [2, 1, 1]);                     // 7시 2회 중 1회만 정기
+  assert.deepEqual([d20.routine, d20.extra, d20.extraNight], [1, 1, 1]);                   // 22시는 저녁 정기, 2시는 야간 추가
+  assert.equal(sp.hourRoutine[23] + sp.hourRoutine[22], 2); assert.equal(sp.hourExtra[23], 0); assert.equal(sp.hourExtra[21], 1);
+  // 저녁 정기는 가장 늦은 것(자기 전): 16시 기침 흡입이 23시 정기를 밀어내지 않음
+  const s2 = A.splitDoses([ev("2026-11-21", 8), ev("2026-11-21", 16), ev("2026-11-21", 23)]).byDay.get("2026-11-21");
+  assert.deepEqual([s2.routine, s2.extraDay, s2.extraNight], [2, 1, 0]);
+  console.log("routine/extra split tests: all passed");
+}

@@ -2,7 +2,7 @@ import { store } from "./store.js";
 import * as A from "./analysis.js";
 import { currentWeather, weatherAt, dailyRange, searchPlace, placeName } from "./weather.js";
 
-const VERSION = "1.5.5";
+const VERSION = "1.6.0";
 const TAGS = [["exercise", "운동"], ["cold", "감기·기침"], ["night", "밤에 깸"], ["smoke", "담배 연기"], ["dust", "먼지·청소"],
   ["pollen", "꽃가루"], ["pet", "반려동물"], ["chill", "찬 공기"], ["stress", "스트레스"], ["smell", "강한 냄새"],
   ["cooking", "요리 연기"], ["mold", "곰팡이"], ["hvac", "에어컨·난방"]];
@@ -516,16 +516,26 @@ $("#reportBtn").onclick = async () => {
     const to = all[all.length - 1].date; // 끝난 날까지만
     let from = S.rp ? A.addDays(to, -(S.rp - 1)) : all[0].date;
     if (from < all[0].date) from = all[0].date;
-    const locs = A.dayLocations(all, S.events, fallbackLoc());
-    const daysWx = all.map(d => { const l = locs.get(d.date); const rec = l && S.daily.get(`${d.date}@${l.key}`); return { ...d, wx: rec || null }; });
-    const D = R.reportData({ events: S.events, days: all, daysWx, plan: plan(), from, to });
-    const cv = R.drawReport(D, plan(), TAGS);
-    S.report = { R, cv, name: `흡입기기록-요약-${from}~${to}` };
-    $("#reportImg").src = cv.toDataURL("image/jpeg", 0.85);
+    const D = R.reportData({ events: S.events, days: all, plan: plan(), from, to });
+    const memo = S.meta.reportMemo ?? R.MEMO_TEMPLATE;
+    $("#repMemo").value = memo;
+    S.report = { R, D, name: `흡입기기록-요약-${from}~${to}` };
+    drawReportNow(memo);
     $("#reportDlg").showModal();
   } catch (err) { console.error(err); toast("요약을 만들지 못했어요"); }
   finally { $("#reportBtn").disabled = false; }
 };
+function drawReportNow(memo) {
+  const { R, D } = S.report;
+  S.report.cv = R.drawReport(D, plan(), TAGS, memo);
+  $("#reportImg").src = S.report.cv.toDataURL("image/jpeg", 0.85);
+}
+let memoTimer;
+$("#repMemo").oninput = () => {
+  clearTimeout(memoTimer);
+  memoTimer = setTimeout(() => { const v = $("#repMemo").value; setMeta("reportMemo", v); if (S.report) drawReportNow(v); }, 350);
+};
+$("#repMemoReset").onclick = () => { $("#repMemo").value = S.report.R.MEMO_TEMPLATE; setMeta("reportMemo", null); drawReportNow(S.report.R.MEMO_TEMPLATE); };
 $("#repPdf").onclick = async () => {
   const { R, cv, name } = S.report;
   try { const jpg = await R.canvasJpeg(cv); await shareOrDownload(R.jpegToPdf(jpg, cv.width, cv.height), `${name}.pdf`, "흡입기 기록 요약"); }

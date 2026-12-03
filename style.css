@@ -199,3 +199,8 @@ dialog form{display:flex;flex-direction:column;gap:10px;padding:20px}
 .control .wk div{padding:6px 4px}
 .control .wk b{white-space:nowrap;font-size:clamp(1rem,4.6vw,1.3rem)}
 .control .wk b small{font-size:.6rem;color:var(--muted)}
+
+/* 요약 메모 */
+.repmemo{display:block;margin:10px 0 4px}
+.repmemo .sub{display:block;margin:2px 0 6px}
+.repmemo textarea{width:100%;box-sizing:border-box;font:inherit;font-size:.9rem;line-height:1.45;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card,var(--bg));color:var(--ink);resize:vertical}

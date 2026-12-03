@@ -260,3 +260,29 @@ export function completedDays(events, today) {
 }
 /** 결론으로 말할 만한 차이: 5일 이상, 하루 0.5회 이상 */
 export const INSIGHT_MIN_N = 5, INSIGHT_MIN_DIFF = 0.5;
+
+/** 정기 복용 vs 증상 시 추가 흡입(MART) 나누기.
+ *  같은 날 05–14시 중 가장 이른 plan.am회 = 아침 정기, 15–23시 중 가장 늦은 plan.pm회 = 저녁(자기 전) 정기, 나머지는 추가 흡입.
+ *  추가 흡입 중 22–06시는 야간, 06–22시는 주간. 한 기록에 여러 회면 회 단위로 나눈다. */
+export const MORNING = [5, 15], EVENING = [15, 24];
+export const isNightHour = h => h >= 22 || h < 6;
+export function splitDoses(events, plan = DEFAULT_PLAN) {
+  const units = new Map(), byDay = new Map(), hourRoutine = Array(24).fill(0), hourExtra = Array(24).fill(0);
+  for (const ev of [...events].sort((a, b) => a.ts - b.ts)) {
+    const d = evDate(ev), h = new Date(ev.ts).getHours();
+    if (!units.has(d)) units.set(d, []);
+    for (let i = 0; i < evPuffs(ev); i++) units.get(d).push({ h, routine: false });
+  }
+  for (const [d, us] of units) {
+    us.filter(u => u.h >= MORNING[0] && u.h < MORNING[1]).slice(0, plan.am).forEach(u => { u.routine = true; });
+    const eve = us.filter(u => u.h >= EVENING[0] && u.h < EVENING[1]);
+    eve.slice(Math.max(0, eve.length - plan.pm)).forEach(u => { u.routine = true; });
+    const r = { routine: 0, extra: 0, extraDay: 0, extraNight: 0 };
+    for (const u of us) {
+      if (u.routine) { r.routine++; hourRoutine[u.h]++; }
+      else { r.extra++; hourExtra[u.h]++; if (isNightHour(u.h)) r.extraNight++; else r.extraDay++; }
+    }
+    byDay.set(d, r);
+  }
+  return { byDay, hourRoutine, hourExtra };
+}
